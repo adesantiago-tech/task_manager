@@ -1,0 +1,245 @@
+// websocket_client_example.js
+// Ejemplo de cómo conectarse al WebSocket desde el frontend
+
+class TaskManagementWebSocket {
+    constructor(userId, jwtToken) {
+        this.userId = userId;
+        this.token = jwtToken;
+        this.ws = null;
+        this.reconnectAttempts = 0;
+        this.maxReconnectAttempts = 5;
+        this.reconnectDelay = 1000; // 1 segundo
+    }
+
+    connect() {
+        const wsUrl = `ws://localhost:8000/api/ws/notifications/${this.userId}?token=${this.token}`;
+
+        try {
+            this.ws = new WebSocket(wsUrl);
+
+            this.ws.onopen = (event) => {
+                console.log('✅ WebSocket Connected');
+                this.reconnectAttempts = 0;
+                this.sendPing(); // Enviar ping inicial
+            };
+
+            this.ws.onmessage = (event) => {
+                try {
+                    const message = JSON.parse(event.data);
+                    this.handleMessage(message);
+                } catch (error) {
+                    console.error('Error parsing WebSocket message:', error);
+                }
+            };
+
+            this.ws.onclose = (event) => {
+                console.log('❌ WebSocket Disconnected:', event.code, event.reason);
+                this.handleReconnect();
+            };
+
+            this.ws.onerror = (error) => {
+                console.error('WebSocket Error:', error);
+            };
+
+        } catch (error) {
+            console.error('Error creating WebSocket:', error);
+        }
+    }
+
+    handleMessage(message) {
+        console.log('📨 Received message:', message);
+
+        switch (message.type) {
+            case 'connection_established':
+                console.log('🔗 Connection established:', message.data);
+                break;
+
+            case 'notification':
+                this.handleNotification(message.data);
+                break;
+
+            case 'task_update':
+                this.handleTaskUpdate(message.data);
+                break;
+
+            case 'comment_added':
+                this.handleCommentAdded(message.data);
+                break;
+
+            case 'user_typing':
+                this.handleUserTyping(message.data);
+                break;
+
+            case 'pong':
+                console.log('🏓 Pong received - connection alive');
+                break;
+
+            case 'error':
+                console.error('❌ WebSocket Error:', message.data);
+                break;
+
+            default:
+                console.log('Unknown message type:', message.type);
+        }
+    }
+
+    handleNotification(data) {
+        console.log('🔔 New notification:', data);
+
+        // Mostrar notificación en UI
+        this.showNotificationInUI(data);
+
+        // Opcional: Reproducir sonido
+        this.playNotificationSound();
+
+        // Actualizar contador de notificaciones
+        this.updateNotificationBadge();
+    }
+
+    handleTaskUpdate(data) {
+        console.log('📋 Task updated:', data);
+
+        // Actualizar UI si la tarea está visible
+        this.updateTaskInUI(data);
+    }
+
+    handleCommentAdded(data) {
+        console.log('💬 Comment added:', data);
+
+        // Actualizar lista de comentarios si está visible
+        this.updateCommentsInUI(data);
+    }
+
+    handleUserTyping(data) {
+        console.log('⌨️ User typing:', data);
+
+        // Mostrar indicador "usuario escribiendo..."
+        this.showTypingIndicator(data);
+    }
+
+    // Métodos para enviar mensajes
+    sendPing() {
+        if (this.isConnected()) {
+            this.send({
+                type: 'ping',
+                data: {}
+            });
+        }
+    }
+
+    markNotificationAsRead(notificationId) {
+        if (this.isConnected()) {
+            this.send({
+                type: 'mark_notification_read',
+                data: { notification_id: notificationId }
+            });
+        }
+    }
+
+    sendTypingStatus(taskId, isTyping) {
+        if (this.isConnected()) {
+            this.send({
+                type: 'typing',
+                data: {
+                    task_id: taskId,
+                    is_typing: isTyping
+                }
+            });
+        }
+    }
+
+    requestStats() {
+        if (this.isConnected()) {
+            this.send({
+                type: 'request_stats',
+                data: {}
+            });
+        }
+    }
+
+    send(message) {
+        if (this.isConnected()) {
+            this.ws.send(JSON.stringify(message));
+        } else {
+            console.warn('WebSocket not connected, cannot send message');
+        }
+    }
+
+    isConnected() {
+        return this.ws && this.ws.readyState === WebSocket.OPEN;
+    }
+
+    disconnect() {
+        if (this.ws) {
+            this.ws.close();
+        }
+    }
+
+    handleReconnect() {
+        if (this.reconnectAttempts < this.maxReconnectAttempts) {
+            this.reconnectAttempts++;
+            console.log(`🔄 Attempting to reconnect... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
+
+            setTimeout(() => {
+                this.connect();
+            }, this.reconnectDelay * this.reconnectAttempts);
+        } else {
+            console.error('❌ Max reconnection attempts reached');
+        }
+    }
+
+    // Métodos de UI (implementar según tu frontend)
+    showNotificationInUI(notification) {
+        // Ejemplo: mostrar toast notification
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(notification.title, {
+                body: notification.content,
+                icon: '/favicon.ico'
+            });
+        }
+
+        // Agregar a lista de notificaciones en UI
+        console.log('📱 Show notification in UI:', notification);
+    }
+
+    playNotificationSound() {
+        // Opcional: reproducir sonido
+        try {
+            const audio = new Audio('/notification-sound.mp3');
+            audio.play().catch(e => console.log('Could not play notification sound'));
+        } catch (error) {
+            // Ignore audio errors
+        }
+    }
+
+    updateNotificationBadge() {
+        // Actualizar badge de notificaciones no leídas
+        console.log('🔴 Update notification badge');
+    }
+
+    updateTaskInUI(taskData) {
+        // Actualizar tarea en la UI si está visible
+        console.log('🔄 Update task in UI:', taskData);
+    }
+
+    updateCommentsInUI(commentData) {
+        // Actualizar comentarios en la UI
+        console.log('💬 Update comments in UI:', commentData);
+    }
+
+    showTypingIndicator(typingData) {
+        // Mostrar "Usuario escribiendo..."
+        console.log('⌨️ Show typing indicator:', typingData);
+    }
+}
+
+// Uso del cliente WebSocket
+// const userId = 123;
+// const jwtToken = 'your-jwt-token-here';
+// const wsClient = new TaskManagementWebSocket(userId, jwtToken);
+// wsClient.connect();
+
+// Configurar notificaciones del navegador
+if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+}

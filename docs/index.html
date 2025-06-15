@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Data Analysis API Documentation</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.0.0/swagger-ui.css" />
+  <style>
+    body { margin: 0; background: #fafafa; }
+    .swagger-ui .topbar { display: none; }
+    .banner {
+      background: #1976d2;
+      color: white;
+      padding: 15px;
+      text-align: center;
+      font-family: Arial, sans-serif;
+    }
+    .banner a {
+      color: #ffeb3b;
+      text-decoration: none;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+<div class="banner">
+  📊 <strong>Data Analysis API</strong> - Portfolio Demo |
+  View source code: <a href="https://github.com/adesantiago-tech/data-analysis" target="_blank">GitHub Repository</a>
+</div>
+<div id="swagger-ui"></div>
+<script src="https://unpkg.com/swagger-ui-dist@5.0.0/swagger-ui-bundle.js"></script>
+<script>
+  SwaggerUIBundle({
+    url: './openapi.json',
+    dom_id: '#swagger-ui',
+    deepLinking: true,
+    tryItOutEnabled: false,
+    presets: [SwaggerUIBundle.presets.apis, SwaggerUIBundle.presets.standalone]
+  });
+</script>
+</body>
+</html>
